@@ -1,0 +1,7 @@
+fastmcp
+FovesLog
+FovesConfig
+fastapi
+uvicorn
+jsonschema
+requests

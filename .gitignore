@@ -1,0 +1,39 @@
+# ── 本机配置 ──
+# config_local/ 里放的是「每台机器不一样」的东西（设备名等），不进仓库。
+# 框架对它没有硬依赖：缺了就用 utils.py 里的默认值。
+config_local/
+config.json
+
+# ── Python ──
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+ENV/
+*.egg-info/
+build/
+dist/
+.eggs/
+
+# ── 前端 ──
+node_modules/
+.npm-cache/
+
+# ── 测试与工具 ──
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.coverage.*
+
+# ── 日志与运行产物 ──
+logs/
+*.log
+
+# ── 编辑器 / 系统 ──
+.vscode/
+.idea/
+*.swp
+.DS_Store

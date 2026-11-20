@@ -1,0 +1,15 @@
+# 统一换行符：仓库里一律 LF，检出时按平台。
+# Windows 上不加这个，提交进去的文件会带 CRLF，在 Linux 上跑起来到处是空行告警。
+* text=auto eol=lf
+
+*.py    text eol=lf
+*.md    text eol=lf
+*.json  text eol=lf
+*.txt   text eol=lf
+*.toml  text eol=lf
+
+# 二进制原样
+*.png   binary
+*.jpg   binary
+*.ico   binary
+*.svg   text eol=lf

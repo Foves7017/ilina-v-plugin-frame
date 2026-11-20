@@ -1,0 +1,81 @@
+﻿# 所有插件的基类
+from pydantic import BaseModel, Field
+from typing import Callable
+from enum import IntFlag
+
+class Methods(IntFlag):
+    """HTTP 方法枚举，使用位标志表示，可用按位或组合多种方法"""
+    GET = 0b00000001
+    POST = 0b00000010
+    PUT = 0b00000100
+    DELETE = 0b00001000
+    PATCH = 0b00010000
+    HEAD = 0b00100000
+    OPTIONS = 0b01000000
+
+class PageData(BaseModel):
+    # 页面位置
+    path: str
+    # 内容生成函数
+    func: Callable
+    # 响应方法
+    method: Methods
+    # 内容种类
+    content_type: str 
+
+class Plugin:
+    def __init__(self) -> None:
+        # 页面导航，当访问对应的页面时，会调用对应的函数，并将返回值返回
+        self.pages: list[PageData] = []
+
+"""
+═══════════════════════════════════════════════════════════════════
+ 插件编写说明
+═══════════════════════════════════════════════════════════════════
+
+一个插件 = plugins/ 下的一个文件夹（目录名 = 插件名 = 模块名），
+其中必须导出一个名为 Index 的类，并继承 plugin_base.Plugin：
+
+    # plugins/示例/index.py
+    from plugin_base import Plugin, PageData, Methods
+
+    class Index(Plugin):
+        def __init__(self) -> None:
+            super().__init__()
+            self.pages = [
+                PageData(
+                    path='/示例',              # 访问路径
+                    func=self.示例页,           # 处理函数（绑定方法）
+                    method=Methods.GET,        # HTTP 方法，可按位或组合
+                    content_type='text/plain; charset=utf-8',
+                )
+            ]
+
+宿主在启动时扫描 plugins/ 目录，导入每个插件模块，
+实例化 module.Index 并汇总其 self.pages 注册为路由。
+
+◆ 页面函数（PageData.func）
+- 参数按函数签名自动解析：普通标量参数收 query，
+  标注为 pydantic 模型 / dict 的参数收请求体，
+  路径中的 {占位符} 对应同名参数。
+- 返回值约定：bytes 按原样响应（Content-Type 用 PageData.content_type）；
+  str 以 utf-8 编码后响应；dict / pydantic 模型序列化为 JSON。
+
+◆ MCP 工具（可选）
+插件可以通过全局单例把函数暴露为 MCP 工具，供 MCP 客户端调用：
+
+    from mcp_hub import mcp
+
+    class Index(Plugin):
+        def __init__(self) -> None:
+            super().__init__()
+            mcp.tool(self.示例页)   # 注意：必须在 __init__ 里注册绑定方法，
+            ...                    # fastmcp 不接受类体内 @mcp.tool 装饰实例方法
+
+◆ 静态资源
+- 插件目录下的 static/ 子目录会自动挂载到 /<插件名>/static/*：
+      plugins/list/static/page.css → /list/static/page.css
+- 工作区根的 assets/ 目录会挂载到 /assets/*，用于放公共资源（如 sashimi-ui）
+- 页面里直接用上面的绝对路径引用即可，无需注册任何路由
+
+"""
