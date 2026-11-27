@@ -5,9 +5,19 @@ from uuid import UUID, uuid7
 from pydantic import BaseModel
 from FovesConfig import ConfigLoader
 
+def format_time(timestamp: float) -> str:
+    """ 把时间戳格式化成 `2026-11-23 18:09:12,216`（毫秒三位、逗号分隔、不含中括号）。
+
+    先按毫秒四舍五入取整，再把「秒」和「毫秒」分开拼——直接用 strftime 的 %f 再截断
+    会因为浮点误差把 216 显示成 215，而且 .9999 这种进位也进不去。
+    """
+    total_ms = round(timestamp * 1000)
+    seconds, ms = divmod(total_ms, 1000)
+    return datetime.fromtimestamp(seconds).strftime('%Y-%m-%d %H:%M:%S,') + f'{ms:03d}'
+
 def get_time() -> str:
-    """ 返回当前时间的格式化字符串：YYYYMMDD_HHMMSS """
-    return datetime.now().strftime("%Y/%m/%d-%H:%M:%S")
+    """ 返回当前时间的格式化字符串：`2026-11-23 18:09:12,216`（同 format_time） """
+    return format_time(datetime.now().timestamp())
 
 NULL_UUID = UUID('00000000-0000-0000-0000-000000000000')
 

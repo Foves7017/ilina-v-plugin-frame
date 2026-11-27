@@ -3,6 +3,8 @@ from pydantic import BaseModel
 from plugin_base import Plugin, PageData, Methods
 from mcp_hub import mcp
 
+from utils import *
+
 class CialloBody(BaseModel):
     """POST /ciallo 的请求体"""
     name: str = 'Undef'
@@ -16,13 +18,13 @@ class Index(Plugin):
                 path='/ciallo',
                 func=self.ciallo,
                 method=Methods.GET,
-                content_type='text/plain; charset=utf-8'
+                content_type=TEXT
             ),
             PageData(
                 path='/ciallo',
                 func=self.ciallo_post,
                 method=Methods.POST,
-                content_type='application/json'  # 返回 dict 时实际由 FastAPI 输出 JSON
+                content_type=JSON  # 返回 dict 时实际由 FastAPI 输出 JSON
             ),
         ]
         # MCP 工具要在实例化之后注册（绑定方法），fastmcp 不接受类体里带 self 的 @mcp.tool
