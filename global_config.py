@@ -1,7 +1,7 @@
 from pathlib import Path
 from pydantic import BaseModel, Field
 
-GLOBAL_CONFIG_PATH = './config.json'
+GLOBAL_CONFIG_PATH = Path('./global_config.json')
 
 class GlobalConfig(BaseModel):
     ip: str = Field(default='0.0.0.0')

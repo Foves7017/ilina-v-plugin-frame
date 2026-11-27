@@ -2,7 +2,7 @@
 # config_local/ 里放的是「每台机器不一样」的东西（设备名等），不进仓库。
 # 框架对它没有硬依赖：缺了就用 utils.py 里的默认值。
 config_local/
-config.json
+global_config.json
 
 # ── Python ──
 __pycache__/

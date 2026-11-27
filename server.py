@@ -88,7 +88,10 @@ def create_app() -> FastAPI:
 class Server:
     def __init__(self) -> None:
         self.log = getLogger('Server')
-        self.cfg = ConfigLoader(GLOBAL_CONFIG_PATH, GlobalConfig).readonly()
+        if GLOBAL_CONFIG_PATH.exists():
+            self.cfg = ConfigLoader(GLOBAL_CONFIG_PATH, GlobalConfig).readonly()
+        else:
+            self.cfg = ConfigLoader(GLOBAL_CONFIG_PATH, GlobalConfig).overwrite(GlobalConfig())
         self.app = app  # 模块级 ASGI 应用，见文件底部
 
     def run(self) -> None:
