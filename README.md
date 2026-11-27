@@ -1,4 +1,4 @@
-# IlinaGUI-IV
+# Ilina-v-plugin-frame
 
 一个**以插件为单位的 HTTP + MCP 服务端骨架**。
 
@@ -211,7 +211,3 @@ Python **≥ 3.12**（依赖 `FovesConfig` 的下限；`FovesLog` 本身只要 3
 | `config.json` | 全局配置 |
 | `config_local/` | 本机私有配置，不进版本库 |
 | `logs/` | `FovesLog` 的输出目录 |
-
-## 许可
-
-默认是"保留所有权利"——代码公开可见，但别人没有任何使用许可。
