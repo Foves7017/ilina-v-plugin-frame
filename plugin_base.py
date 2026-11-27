@@ -4,7 +4,13 @@ from typing import Callable
 from enum import IntFlag
 
 class Methods(IntFlag):
-    """HTTP 方法枚举，使用位标志表示，可用按位或组合多种方法"""
+    """HTTP 方法枚举，使用位标志表示。
+
+    ⚠️ 一条 PageData 只能挂一个方法。加载器是按单个方法逐个比对的，
+    用 `Methods.GET | Methods.POST` 组合出来的值哪个方法都认不下，
+    那条路由会静默 404（没有任何日志）。要一个路径支持多个方法，
+    就给每个方法各写一条 PageData，func 复用同一个。
+    """
     GET = 0b00000001
     POST = 0b00000010
     PUT = 0b00000100
@@ -18,7 +24,7 @@ class PageData(BaseModel):
     path: str
     # 内容生成函数
     func: Callable
-    # 响应方法
+    # 响应方法（一个值，不要用 | 组合）
     method: Methods
     # 内容种类
     content_type: str 
@@ -46,7 +52,7 @@ class Plugin:
                 PageData(
                     path='/示例',              # 访问路径
                     func=self.示例页,           # 处理函数（绑定方法）
-                    method=Methods.GET,        # HTTP 方法，可按位或组合
+                    method=Methods.GET,        # HTTP 方法，一个值；要多个就写多条 PageData
                     content_type='text/plain; charset=utf-8',
                 )
             ]

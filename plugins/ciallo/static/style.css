@@ -1,0 +1,224 @@
+/* ============================================================
+   ciallo 示例页
+   静态资源由 server.py 自动挂到 /ciallo/static/*，无需注册
+   配色：深空底 + 霓虹彩虹字
+   ============================================================ */
+
+:root {
+    --bg-0: #07060f;
+    --bg-1: #150a24;
+    --text: #ece9ff;
+    --muted: #8d84b6;
+    --ok: #4be3a1;
+    --tile: 6em; /* 彩虹一个完整循环的宽度，跟着字号走 */
+    --size: clamp(1.9rem, 8.6vw, 10rem); /* 字号：视口越宽越大，封顶 10rem */
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+    margin: 0;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    color: var(--text);
+    background:
+        radial-gradient(1100px 620px at 14% 8%, #33125c 0%, transparent 62%),
+        radial-gradient(900px 520px at 88% 88%, #05394d 0%, transparent 62%),
+        linear-gradient(160deg, var(--bg-1) 0%, var(--bg-0) 72%);
+    font-family: "Segoe UI", "Segoe UI Symbol", "Microsoft YaHei",
+                 "PingFang SC", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* 背景细网格，中心亮、边缘淡出 */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+    background-size: 64px 64px;
+    -webkit-mask-image: radial-gradient(circle at 50% 46%, #000 18%, transparent 76%);
+            mask-image: radial-gradient(circle at 50% 46%, #000 18%, transparent 76%);
+}
+
+#sparkles {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+}
+
+/* ── 舞台 ───────────────────────────────────────────── */
+.stage {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2rem;
+    padding: 6vh 5vw;
+    text-align: center;
+}
+
+/* ── 彩虹大字 ───────────────────────────────────────── */
+.ciallo {
+    margin: 0;
+    font-size: var(--size);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: .01em;
+    white-space: nowrap;
+    isolation: isolate; /* 让 ::after 的 z-index:-1 只落在字后面 */
+
+    /* 首尾同色 + repeat-x + em 尺寸 = 无缝循环，字号变大彩虹也跟着变粗 */
+    background-image: linear-gradient(90deg,
+            #ff5f8f 0%, #ffb457 16%, #fff066 33%, #5cffb1 50%,
+            #4fd6ff 66%, #9a6bff 83%, #ff5f8f 100%);
+    background-size: var(--tile) 100%;
+    background-repeat: repeat-x;
+    background-position: 0 50%;
+    -webkit-background-clip: text;
+            background-clip: text;
+    color: transparent;
+
+    animation:
+        rainbow 5s linear infinite,
+        breathe 3.6s ease-in-out infinite;
+    cursor: pointer;
+    user-select: none;
+}
+
+/* 影子拷贝：同一份彩虹文字糊掉一层，垫在底下当光晕 */
+.ciallo::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image: inherit;
+    background-size: inherit;
+    background-repeat: inherit;
+    -webkit-background-clip: text;
+            background-clip: text;
+    color: transparent;
+    filter: blur(22px) saturate(1.7);
+    opacity: .8;
+    animation: rainbow 5s linear infinite;
+}
+
+@keyframes rainbow {
+    to { background-position: var(--tile) 50%; }
+}
+
+@keyframes breathe {
+    0%, 100% { filter: drop-shadow(0 0 18px rgba(154, 107, 255, .18)) brightness(1); }
+    50%      { filter: drop-shadow(0 0 42px rgba(79, 214, 255, .42)) brightness(1.22); }
+}
+
+/* 页面上点一下时给个字跳一下，告诉人"重放了" */
+.ciallo.replay {
+    animation: rainbow 5s linear infinite, breathe 3.6s ease-in-out infinite, pop .5s ease-out;
+}
+
+@keyframes pop {
+    0%   { transform: scale(1); }
+    35%  { transform: scale(1.045); }
+    100% { transform: scale(1); }
+}
+
+/* ── 运行状态胶囊 ───────────────────────────────────── */
+.status {
+    display: inline-flex;
+    align-items: center;
+    gap: .7em;
+    margin: 0;
+    padding: .62em 1.2em;
+    font-size: clamp(.92rem, 1.55vw, 1.1rem);
+    letter-spacing: .03em;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .055);
+    border: 1px solid rgba(255, 255, 255, .13);
+    box-shadow:
+        0 10px 34px rgba(0, 0, 0, .38),
+        inset 0 1px 0 rgba(255, 255, 255, .08);
+    -webkit-backdrop-filter: blur(9px);
+            backdrop-filter: blur(9px);
+}
+
+.status strong {
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: .01em;
+}
+
+.dot {
+    width: .6em;
+    height: .6em;
+    border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 12px rgba(75, 227, 161, .9);
+    animation: ping 2.2s ease-out infinite;
+}
+
+@keyframes ping {
+    0%   { box-shadow: 0 0 12px rgba(75, 227, 161, .9), 0 0 0 0 rgba(75, 227, 161, .5); }
+    70%  { box-shadow: 0 0 12px rgba(75, 227, 161, .9), 0 0 0 .75em rgba(75, 227, 161, 0); }
+    100% { box-shadow: 0 0 12px rgba(75, 227, 161, .9), 0 0 0 0 rgba(75, 227, 161, 0); }
+}
+
+/* ── 底部提示 ───────────────────────────────────────── */
+.hint {
+    display: inline-flex;
+    align-items: center;
+    gap: .55em;
+    margin: 0;
+    font-size: clamp(.78rem, 1.1vw, .9rem);
+    color: var(--muted);
+    letter-spacing: .06em;
+}
+
+.hint b {
+    font-variant-numeric: tabular-nums;
+    color: #cfc8f2;
+    font-weight: 600;
+}
+
+.hint .sep { opacity: .5; }
+
+/* ── 文档指引 ───────────────────────────────────────── */
+.doc-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: .4em;
+    margin: -.9rem 0 0; /* 贴住上面那行提示，别让 stage 的 gap 把它推远 */
+    font-size: clamp(.72rem, 1vw, .82rem);
+    color: var(--muted);
+    letter-spacing: .05em;
+}
+
+.doc-hint code {
+    padding: .18em .55em;
+    border-radius: .4em;
+    font-family: "Cascadia Code", "Consolas", ui-monospace, monospace;
+    font-size: .95em;
+    color: #d9d2ff;
+    background: rgba(255, 255, 255, .07);
+    border: 1px solid rgba(255, 255, 255, .12);
+}
+
+/* ── 动效敏感的人 ───────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+    .ciallo,
+    .ciallo::after,
+    .dot {
+        animation: none;
+    }
+}

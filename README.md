@@ -10,7 +10,8 @@
 plugins/            ← 你的所有功能都在这里，一个文件夹一个插件
 ├── ciallo/         ← 示例插件（演示 页面 / MCP 工具 / 请求体）
 │   ├── __init__.py
-│   └── index.py
+│   ├── index.py
+│   └── static/     ← 自动挂到 /ciallo/static/*，示例页的 HTML / CSS / JS 就放这
 └── ...
 server.py           ← 扫插件、挂路由、挂 MCP
 plugin_loader.py    ← 插件扫描与实例化
@@ -18,6 +19,7 @@ plugin_base.py      ← 插件基类 + 插件编写说明
 mcp_hub.py          ← 全局 MCP 单例
 global_config.py    ← 全局配置模型
 utils.py            ← 路径、时间、UUID、常见 Content-Type
+PLUGINS.md          ← 插件编写文档（写插件前先看这个）
 ```
 
 ## 特性
@@ -37,13 +39,19 @@ python -m venv .venv
 .venv/bin/python main.py
 ```
 
-打开 <http://127.0.0.1:23535/ciallo> 应该看到一句问候。
-接口地图在 <http://127.0.0.1:23535/docs>。
+打开 <http://127.0.0.1:23535/ciallo> 应该看到一页闪烁的彩虹问候（示例页）；
+纯文本版在 <http://127.0.0.1:23535/ciallo/text>。接口地图在 <http://127.0.0.1:23535/docs>。
 
 ## 写一个插件
 
-一个插件 = `plugins/` 下的一个文件夹。**文件夹名就是模块名**，里面必须有一个
-`__init__.py`，并且 `index.py` 要导出一个叫 `Index` 的类，继承 `plugin_base.Plugin`。
+一个插件 = `plugins/` 下的一个文件夹。**文件夹名就是模块名**，里面要有一个
+`__init__.py`（内容就一行，把 `index.py` 里的 `Index` 提上来），
+`index.py` 里导出继承 `plugin_base.Plugin` 的 `Index` 类。
+
+```python
+# plugins/hello/__init__.py
+from .index import Index
+```
 
 ```python
 # plugins/hello/index.py
@@ -66,7 +74,11 @@ class Index(Plugin):
         return f'hello, {name}'
 ```
 
-`plugins/hello/__init__.py` 留空即可。重启服务，`GET /hello?name=四叶` 就能用。
+> ⚠️ `__init__.py` **不能留空**：加载器 import 的是包，再取包上的 `Index`，
+> 它不会去看 `index.py`。留空的后果是插件一声不响地不生效（无报错、无日志）。
+
+重启服务，`GET /hello?name=四叶` 就能用。更细的写法、参数规则、MCP 与踩坑清单见
+[**PLUGINS.md**](PLUGINS.md)。
 
 ### 页面函数怎么收参数
 
@@ -142,6 +154,10 @@ MCP 端点是 `/mcp`（streamable-http）。
 引用时直接用绝对路径，例如 `plugins/hello/static/app.css` 就写
 `<link rel="stylesheet" href="/hello/static/app.css">`。
 
+示例插件就是照这个写的：`plugins/ciallo/static/` 里 `index.html` / `style.css` / `app.js`
+**三件分开放**，`GET /ciallo` 那条路由把 HTML 读出来返回，CSS 和 JS 由静态挂载直接供。
+不用模板引擎，也不用打包，改完刷新就是。
+
 想塞一个前端进去，把构建产物（Vite 的 `outDir`）指向 `plugins/<名>/static/`，
 再把 `base` 设成 `/<名>/static/`，就完事了。
 
@@ -198,11 +214,4 @@ Python **≥ 3.12**（依赖 `FovesConfig` 的下限；`FovesLog` 本身只要 3
 
 ## 许可
 
-**暂未指定**——上传前请先定一个，然后在仓库根放一个 `LICENSE` 文件。
-
-最省事的两档：
-
-- **MIT**：别人可以随便用、随便改、闭源再分发，只要保留版权与许可声明。个人项目最常用。
-- **Apache-2.0**：比 MIT 多一条显式专利授权，适合以后可能被商用或进公司环境的情况。
-
-（没有 `LICENSE` 文件时，默认是"保留所有权利"——代码公开可见，但别人没有任何使用许可。所以这一步别跳。）
+默认是"保留所有权利"——代码公开可见，但别人没有任何使用许可。
