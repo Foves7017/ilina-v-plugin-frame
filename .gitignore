@@ -3,6 +3,8 @@
 # 框架对它没有硬依赖：缺了就用 utils.py 里的默认值。
 config_local/
 global_config.json
+# 根目录的 config/ 是运行时数据：按用户分目录生成的 list.json、memories/ 记忆树等，不进仓库。
+/config/
 
 # ── Python ──
 __pycache__/
@@ -31,6 +33,8 @@ htmlcov/
 # ── 日志与运行产物 ──
 logs/
 *.log
+# 根目录的 .ilina/ 是本地工作日志、专项报告与工具脚本，不进仓库。
+/.ilina/
 
 # ── 编辑器 / 系统 ──
 .vscode/
