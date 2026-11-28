@@ -72,7 +72,7 @@ class Index(Plugin):
 | `__init__.py` 写 `from .index import Index` | 加载器只认包上的 `Index`（见上） |
 | 只认 `Index` 这一个名字 | 文件夹里可以有别的类，但加载器只找 `Index` |
 | `Index` 必须继承 `Plugin` | 否则 `self.pages` 不会被初始化 |
-| 以 `_` 开头的文件夹会被跳过 | `__pycache__` 就是这么排除的；也能拿来当"临时停用" |
+| 以 `_` 或 `.` 开头的文件夹会被跳过 | `__pycache__` 就是这么排除的；也能拿来当"临时停用" |
 | 一个文件夹 = 一个插件 | 想拆功能就拆成多个插件，别在一个插件里塞两套路由前缀 |
 
 > ⚠️ **别把插件文件夹命名成 `utils` / `server` / `json` / `logging` 这类名字。**

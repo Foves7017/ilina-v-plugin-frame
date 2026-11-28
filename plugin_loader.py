@@ -20,56 +20,58 @@ class PluginLoader:
         # 各插件自带的静态资源目录：{插件文件夹名: static 目录路径}
         self.static_dirs: dict[str, Path] = {}
         
-        with LoggedTask('加载模块', self.log):
-            indexs = self.load()
+        indexs = self.load()
         
-        with LoggedTask('实例化模块', self.log):
-            self.instances = self.init_plugin(indexs)
+        self.instances = self.init_plugin(indexs)
             
         with LoggedTask('解析网页调用', self.log):
             self.pages = self.parse_pages()
 
     def load(self) -> list[type[Plugin]]:
-        """扫描插件目录，导入每个插件文件夹对应的模块"""
-        plugin_path = str(self.cfg.plugin_path)
-        # 确保插件目录在 sys.path 中，这样每个子文件夹都能当作模块按名字导入
-        if plugin_path not in sys.path:
-            sys.path.insert(0, plugin_path)
+        with LoggedTask('加载模块', self.log) as task:
+            """扫描插件目录，导入每个插件文件夹对应的模块"""
+            plugin_path = str(self.cfg.plugin_path)
+            # 确保插件目录在 sys.path 中，这样每个子文件夹都能当作模块按名字导入
+            if plugin_path not in sys.path:
+                sys.path.insert(0, plugin_path)
 
-        indexs = []
-        for name in os.listdir(plugin_path):
-            # 跳过非文件夹和以 _ 开头的目录（如 __pycache__）
-            if name.startswith('_'):
-                continue
-            if not (Path(plugin_path) / name).is_dir():
-                continue
+            indexs = []
+            for name in os.listdir(plugin_path):
+                # 跳过非文件夹和以 _ 或 . 开头的目录（如 __pycache__）
+                if name.startswith('_') or name.startswith('.'):
+                    continue
+                if not (Path(plugin_path) / name).is_dir():
+                    continue
 
-            # 收集插件自带的静态资源目录（约定 static/，由 server 挂到 /<插件名>/static/*）
-            static_dir = Path(plugin_path) / name / 'static'
-            if static_dir.is_dir():
-                self.static_dirs[name] = static_dir
+                # 收集插件自带的静态资源目录（约定 static/，由 server 挂到 /<插件名>/static/*）
+                static_dir = Path(plugin_path) / name / 'static'
+                if static_dir.is_dir():
+                    self.static_dirs[name] = static_dir
 
-            try:
-                mod = import_module(name)
-            except Exception:
-                self.log.exception('导入插件 %s 失败', name)
-                continue
-            
-            index = getattr(mod, 'Index', None)
-            if index:
-                indexs.append(index)
-        
-        return indexs
+                try:
+                    mod = import_module(name)
+                except Exception:
+                    self.log.exception('导入插件 %s 失败', name)
+                    continue
+                
+                index = getattr(mod, 'Index', None)
+                if index:
+                    indexs.append(index)
+                    task.checkpoint(f'已导入 {index}')
+
+            return indexs
     
     def init_plugin(self, plugins: list[type[Plugin]]) -> list[Plugin]:
-        instances = []
-        for plugin in plugins:
-            try:
-                instance = plugin()
-                instances.append(instance)
-            except Exception as e:
-                self.log.info(f'实例化 {plugin} 时失败，出现错误：{e}')
-        return instances
+        with LoggedTask('实例化模块', self.log) as task:
+            instances = []
+            for plugin in plugins:
+                try:
+                    instance = plugin()
+                    instances.append(instance)
+                    task.checkpoint(f'已实例化 {plugin}')
+                except Exception as e:
+                    self.log.info(f'实例化 {plugin} 时失败，出现错误：{e}')
+            return instances
     
     def parse_pages(self) -> dict[Methods, dict[str, PageData]]:
         result = {m: {} for m in Methods}
