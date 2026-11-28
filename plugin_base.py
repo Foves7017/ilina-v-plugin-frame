@@ -29,10 +29,38 @@ class PageData(BaseModel):
     # 内容种类
     content_type: str 
 
+class Entry(BaseModel):
+    """首页入口卡片：插件在这里声明「我要出现在首页，叫什么、排第几」
+
+    不写就什么都不出现，所以不需要黑名单——示例插件、纯接口插件
+    默认就从首页消失。路径也不要手写死，留空让它自动取。
+    """
+    # 卡片标题
+    title: str
+    # 卡片描述，一行话
+    description: str = ''
+    # 卡片角标；留空时前端退回插件目录名
+    tag: str = ''
+    # 排序，小的在前；同序号按插件名排
+    order: int = 100
+    # 卡片指向的页面；留空 = 自动取本插件第一条 text/html 的 GET 路由
+    path: str | None = None
+    # 临时从首页下架（不删代码）
+    hidden: bool = False
+
 class Plugin:
+    # 首页入口卡片。直接写类属性，不用进 __init__：
+    #     class Index(Plugin):
+    #         entries = [Entry(title='待办事件', description='...', path='/events')]
+    # 默认空列表 = 这个插件不出现在首页。
+    entries: list[Entry] = []
+
     def __init__(self) -> None:
         # 页面导航，当访问对应的页面时，会调用对应的函数，并将返回值返回
         self.pages: list[PageData] = []
+        # 从类属性拷一份给实例：基类的空列表是所有子类共享的，
+        # 谁要是顺手写了 self.entries.append(...)，会把别人的首页也改了
+        self.entries: list[Entry] = list(type(self).entries)
 
 """
 ═══════════════════════════════════════════════════════════════════

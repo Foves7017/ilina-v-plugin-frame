@@ -8,10 +8,12 @@
 - [三十秒版本](#三十秒版本)
 - [目录与命名规则](#目录与命名规则)
 - [启动时到底发生了什么](#启动时到底发生了什么)
-- [声明一条路由：PageData](#声明一条路由pagdata)
+- [声明一条路由：PageData](#声明一条路由pagedata)
 - [参数从哪来](#参数从哪来)
+- [当前请求是谁：REQUEST_USER](#当前请求是谁request_user)
 - [返回值往哪去](#返回值往哪去)
 - [同一个函数当 MCP 工具](#同一个函数当-mcp-工具)
+- [让插件出现在首页：entries](#让插件出现在首页entries)
 - [静态资源与前端](#静态资源与前端)
 - [配置](#配置)
 - [插件内部拆文件](#插件内部拆文件)
@@ -59,6 +61,9 @@ class Index(Plugin):
 
 重启服务，`GET /hello?name=四叶` 就通了。**没有注册表、没有装饰器、没有任何中心文件要改。**
 
+首页也是同一套逻辑：在类上写一句 `entries = [Entry(title='…', path='/hello')]`，
+`/` 上就自动多一张卡；不写就不出现（默认空 = 不上首页）。
+
 > ⚠️ **`__init__.py` 不能是空的。** 加载器 import 的是**包**，然后取 `getattr(包, 'Index')`，
 > 它根本不会去看 `index.py`。所以必须由 `__init__.py` 把 `Index` 提上来。
 > 留空的结果是：插件不报错、日志里也没有任何失败、端口照样通，**但一条路由都没有**。
@@ -87,8 +92,10 @@ class Index(Plugin):
 2. 顺带记下每个插件有没有 `static/` 子目录（一会儿要挂载）
 3. `import_module(文件夹名)` —— 即 import 这个**包**，`__init__.py` 在这里执行
 4. 取包上的 `Index`，**实例化**（`Index()`）—— 你的 `__init__` 在这里跑
-5. 收集所有实例的 `self.pages`，按「方法 → 路径」建索引
-6. 逐条 `app.add_api_route(...)`，再挂 `assets/`、各插件的 `static/`、`/mcp`
+5. 收集所有实例的 `self.pages`，按「方法 → 路径」建索引，同时记下每条路由属于哪个插件
+6. 汇总所有实例的 `entries`，算出排序后的首页卡片清单（详见「让插件出现在首页」）
+7. 先注册框架内建路由（`/`、`/index`、`/plugins`），再逐条 `app.add_api_route(...)`
+   挂插件路由，最后挂 `assets/`、各插件的 `static/`、`/mcp`
 
 结论：
 
@@ -199,6 +206,72 @@ def search(self, q: str = Query('', max_length=64, description='搜索词')) -> 
 
 **有默认值 = 可不传；没默认值 = 必填**，缺了 FastAPI 返回 422，这是 FastAPI 自己的规矩。
 
+## 当前请求是谁：REQUEST_USER
+
+有些插件要按「谁在访问」分数据，比如每人一份清单。用户名由前面的反向代理在鉴权
+通过后注入请求头 `X-Ilina-Username`，`server.py` 的 `RequestUserMiddleware` 把它
+放进 `utils.REQUEST_USER`，插件里直接读：
+
+```python
+from FovesConfig import ConfigLoader
+from utils import REQUEST_USER, CONFIG_PATH, MissingIdentity
+
+
+class Index(Plugin):
+    def _get_loader(self) -> ConfigLoader[NotesData]:
+        username = REQUEST_USER.get()
+        if username is None:
+            raise MissingIdentity('请求没带 X-Ilina-Username')
+        return ConfigLoader(CONFIG_PATH / username / 'notes.json', NotesData)
+```
+
+| 约定 | 说明 |
+|---|---|
+| HTTP 路由和 MCP 工具都读得到 | 中间件是纯 ASGI，`mount` 进来的 `/mcp` 也在覆盖范围内 |
+| 拿不到身份 = 请求无效 | 抛 `MissingIdentity`，`server.py` 统一转 **401**；框架**不提供兜底** |
+| 用户名会拼进文件路径 | 自己校验字符集（如 `^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`），绕过反代直连时可以伪造 |
+| 进程级只有这一份 | 插件里**不要**再 `ContextVar('ilina_request_user')` 建同名的——写和读是两个对象，下游永远 `None` 而且不报错 |
+
+并发是安全的：`ContextVar` 的值属于当前 task 自己的 context 副本，`await` 期间别的
+请求写入不影响你（PEP 567）。但**别把身份存进模块级变量或实例属性**（`self.user = ...`），
+插件实例全进程只有一个，那样就退化成全局变量了。
+
+### ⚠️ 不要给页面函数加 `request: Request` 参数
+
+看着最直观，实际是死路。同一个函数还要交给 `mcp.tool()`，而 fastmcp 会为
+`starlette.requests.Request` 生成 JSON schema，直接抛：
+
+```
+pydantic.errors.PydanticSchemaGenerationError:
+Unable to generate pydantic-core schema for <class 'starlette.requests.Request'>
+```
+
+`mcp.tool()` 是在你的 `__init__` 里循环调的，这个异常会被 `plugin_loader` 的
+`try/except` 吞掉、只留一行 `log.info` —— **整个插件静默消失**：路由全没、
+`static/` 照挂、端口照通，看着像一切正常。
+
+`ctx: Context` 也不行：它只对 MCP 有效，FastAPI 会把它当成必填的 query 参数。
+两条通道共用同一个签名，所以身份只能走 `REQUEST_USER`。
+
+### 设备名：REQUEST_DEVICE
+
+`X-Ilina-DeviceName` 是鉴权服务注入的第二个头，落在 `utils.REQUEST_DEVICE`（`ContextVar[str | None]`，内部名 `ilina_request_device`），与 `REQUEST_USER` 一起写入、一起复位。
+
+它有两个来源，值不一样：
+
+- 走 API-Key：真实设备名
+- 走 Cookie 会话：占位符 `browser` —— 它**不是**设备名，别拿它去查设备表
+
+典型用法是把它写进数据的「是谁产生的」字段，而不是用来决定数据存哪里：
+
+```python
+device = REQUEST_DEVICE.get() or DEVICE_NAME
+```
+
+⚠️ **它只是元信息，不是数据归属依据。** 取不到时**不要**抛 `MissingIdentity`——那会让所有没带这个头的请求（本机直连、健康检查、curl）全部 401。回退到默认值即可。这条和 `REQUEST_USER` 的「没头就 401」正好相反，别写混。
+
+⚠️ 与 `REQUEST_USER` 同理：全进程只能有这一份 ContextVar，插件别自己再建一个同名的。
+
 ## 返回值往哪去
 
 `server.py` 里的 `make_handler` 只认三种：
@@ -275,6 +348,63 @@ async def main():
 asyncio.run(main())
 ```
 
+## 让插件出现在首页：entries
+
+框架自带一个首页（`/`），内容是「所有插件的入口卡片」。卡片**不是写死在前端的**，
+而是每个插件自己声明的——插件文件夹放进 `plugins/`，首页就自动多一张卡。
+声明方式是 `Plugin` 上的类属性 `entries`：
+
+```python
+from plugin_base import Plugin, PageData, Methods, Entry
+
+
+class Index(Plugin):
+    # 类属性，直接写，不用进 __init__
+    entries = [
+        Entry(
+            title='待办事件',
+            description='项目 / 事件 / 子任务 三层级的待办列表',
+            tag='list',
+            order=10,
+            path='/events',
+        ),
+    ]
+```
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `title` | 必填 | 卡片标题 |
+| `description` | `''` | 卡片描述，一行话 |
+| `tag` | `''` | 卡片角标；留空就用插件文件夹名 |
+| `order` | `100` | 排序，小的在前；同序号按插件名、再按标题排 |
+| `path` | `None` | 卡片点进去去哪。**留空 = 自动取本插件第一条 `text/html` 的 GET 路由** |
+| `hidden` | `False` | 临时从首页下架（不删代码）；在后端就滤掉，前端拿不到 |
+
+**不写 `entries` 的插件不会出现在首页。** 这是默认状态，所以示例插件、纯接口插件
+（`memory`、`ilina-context-insert`）什么都不用做就自动消失，不需要维护黑名单。
+一个插件可以写多条 `entries`，首页就出多张卡。
+
+首页怎么拿到这份清单：前端（`frontend/`，React + MUI）启动后调 `GET /plugins`：
+
+```json
+{"entries": [{"plugin": "list", "title": "待办事件", "description": "…", "tag": "list", "order": 10, "path": "/events"}]}
+```
+
+`plugin` 字段是框架补的（插件文件夹名），一个插件挂多张卡时靠它区分来源。
+
+`/`、`/index`、`/plugins` 是**保留路径**，在 `server.py` 里先于插件路由注册；
+插件自己再注册同名路由不会生效。`/index` 只是 307 跳到 `/`，给老链接留的。
+
+启动时会校验一遍，两种异常都只 warning、不影响服务起来：
+
+- `path` 没写、又猜不出默认页（插件压根没有 `text/html` 的 GET 路由）→ **这张卡跳过**
+- `path` 写了、但没有任何 GET 路由注册在这个路径上 → **卡片仍保留**（可能是外部链接）
+
+所以「卡片没出现」先翻 `logs/latest.log` 找 `入口`。
+
+首页前端源码在工程根的 `frontend/`，产物落 `assets/home/`（`base: '/assets/home/'`）。
+**产物要一起提交**，部署侧不跑 `npm run build`。
+
 ## 静态资源与前端
 
 两条自动挂载，**都不需要注册**：
@@ -303,7 +433,7 @@ asyncio.run(main())
 
 | 位置 | 谁维护 | 典型内容 |
 |---|---|---|
-| `./config.json` | 全局，进仓库 | `ip` / `port` / `plugin_path` |
+| `./global_config.json` | 全局，**不进仓库**（首次启动自建） | `ip` / `port` / `plugin_path` / `require_identity` |
 | `./config/` | 插件的数据与配置，进仓库 | 待办数据、笔记…… |
 | `./config_local/` | **本机私有，不进仓库** | 设备名、本机路径、密钥 |
 
@@ -539,6 +669,8 @@ call add_note {"body":{"title":"MCP 写进来的"}} → {"id":1,"title":"MCP 写
 | MCP 工具参数是 `Any` | 函数没写类型注解 |
 | 一堆 422 说缺参数 | 参数没给默认值就是必填；不想必填就写 `x: str = ''` |
 | 插件里 `from utils import ...` 拿到别的东西 | 有个插件文件夹叫 `utils` / `server` / `json`，抢了 `sys.path` 优先级 |
+| 首页里没有我的插件 | 没在 `Index` 类上写 `entries`（默认空 = 不出现在首页，这是设计而非故障） |
+| 写了 `entries`，首页还是没这张卡 | `path` 留空了、插件又没有 `text/html` 的 GET 路由 → 卡被跳过。翻 `logs/latest.log` 找 `入口` 那条 warning |
 
 ## 交活前自查
 
@@ -551,6 +683,7 @@ call add_note {"body":{"title":"MCP 写进来的"}} → {"id":1,"title":"MCP 写
 - [ ] 同一个 `path` + `method` 组合只出现一次
 - [ ] 要 HTML 的那条，函数返回 `str` 或 `bytes`（不是 `dict`）
 - [ ] 要进 MCP 的函数有 docstring、有类型注解，且在 `__init__` 里 `mcp.tool(self.xxx)`
+- [ ] 想让插件上首页就在类上写 `entries = [Entry(title='…', path='…')]`；不想上就一个字都别写
 - [ ] `__init__` 里没有慢操作
 - [ ] 重启后翻一眼 `logs/latest.log`，没有 `导入插件 … 失败` / `实例化 … 时失败`
 - [ ] 改完前端不用重启，改完 Python 必须重启
