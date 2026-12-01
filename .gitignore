@@ -5,7 +5,7 @@ config_local/
 global_config.json
 # 根目录的 config/ 是运行时数据：按用户分目录生成的 list.json、memories/ 记忆树等，不进仓库。
 /config/
-
+plugins/
 # ── Python ──
 __pycache__/
 *.py[cod]
