@@ -19,6 +19,7 @@ from pathlib import Path
 from logging import getLogger
 
 from fastapi import FastAPI
+from FovesLog import LoggedTask
 from fastapi.responses import Response, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -153,8 +154,30 @@ class Server:
         import uvicorn
 
         self.log.info('启动服务器')
+        loader = get_plugin_loader()
+        with LoggedTask('进行启动调用', self.log) as task:
+            for plugin, funcs in loader.startup_functions_dict.items():
+                for func in funcs:
+                    res = func()
+                    if res:
+                        append = f'，返回值为 {res}'
+                    else:
+                        append = ''
+                    task.checkpoint(f'已调用 {plugin} 插件的 {func.__name__} 函数{append}')
+
+
         # uvicorn 自带日志，关掉它的 log_config 以免和 FovesLog 的配置打架
         uvicorn.run(self.app, host=self.cfg.ip, port=self.cfg.port, log_config=None)
+
+        with LoggedTask('进行收尾调用', self.log) as task:
+            for plugin, funcs in loader.shutdown_functions_dict.items():
+                for func in funcs:
+                    res = func()
+                    if res:
+                        append = f'，返回值为 {res}'
+                    else:
+                        append = ''
+                    task.checkpoint(f'已调用 {plugin} 插件的 {func.__name__} 函数{append}')
 
 
 # 模块级 ASGI 应用：既供 Server.run 使用，也支持直接 `uvicorn server:app` 启动

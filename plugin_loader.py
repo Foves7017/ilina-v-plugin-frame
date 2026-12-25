@@ -27,6 +27,9 @@ class PluginLoader:
         self.pages: dict[Methods, dict[str, PageData]] = {}
         # 首页入口卡片（已按 order 排好序，hidden 的不在里面）
         self.entries: list[dict] = []
+        # 初始/结束函数
+        self.startup_functions_dict: dict[str, list[Callable]] = {}
+        self.shutdown_functions_dict: dict[str, list[Callable]] = {}
 
         indexs = self.load()
 
@@ -36,6 +39,8 @@ class PluginLoader:
             self.pages = self.parse_pages()
         with LoggedTask('汇总首页入口', self.log):
             self.entries = self.collect_entries()
+        with LoggedTask('汇总生命周期函数', self.log):
+            self.collect_lifecycle_functions()
 
     def load(self) -> dict[str, type[Plugin]]:
         """扫描插件目录，导入每个插件文件夹对应的模块，返回 {插件名: Index 类}"""
@@ -94,6 +99,16 @@ class PluginLoader:
                             result[key][page.path] = page
                             self.path_owner[key][page.path] = name
         return result
+
+    def collect_lifecycle_functions(self) -> None:
+        """汇总各插件的 startup / shutdown 函数，按插件名合并：{插件名: [函数, ...]}"""
+        for name, instances in self.plugins.items():
+            self.startup_functions_dict[name] = [
+                func for instance in instances for func in instance.startup_functions
+            ]
+            self.shutdown_functions_dict[name] = [
+                func for instance in instances for func in instance.shutdown_functions
+            ]
 
     def collect_entries(self) -> list[dict]:
         """汇总各插件声明的首页入口，按 (order, 插件名, 标题) 排序

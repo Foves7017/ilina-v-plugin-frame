@@ -66,6 +66,9 @@ class Plugin:
         # 从类属性拷一份给实例：基类的空列表是所有子类共享的，
         # 谁要是顺手写了 self.entries.append(...)，会把别人的首页也改了
         self.entries: list[Entry] = list(type(self).entries)
+        # 在启动时/结束时会触发的函数，用于一些初始化/收尾工作
+        self.startup_functions: list[Callable] = []
+        self.shutdown_functions: list[Callable] = []
 
 """
 ═══════════════════════════════════════════════════════════════════
