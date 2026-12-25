@@ -210,11 +210,12 @@ def search(self, q: str = Query('', max_length=64, description='搜索词')) -> 
 
 有些插件要按「谁在访问」分数据，比如每人一份清单。用户名由前面的反向代理在鉴权
 通过后注入请求头 `X-Ilina-Username`，`server.py` 的 `RequestUserMiddleware` 把它
-放进 `utils.REQUEST_USER`，插件里直接读：
+放进 `request_user.REQUEST_USER`，插件里直接读：
 
 ```python
 from FovesConfig import ConfigLoader
-from utils import REQUEST_USER, CONFIG_PATH, MissingIdentity
+from utils import CONFIG_PATH
+from request_user import REQUEST_USER, MissingIdentity
 
 
 class Index(Plugin):
@@ -255,7 +256,7 @@ Unable to generate pydantic-core schema for <class 'starlette.requests.Request'>
 
 ### 设备名：REQUEST_DEVICE
 
-`X-Ilina-DeviceName` 是鉴权服务注入的第二个头，落在 `utils.REQUEST_DEVICE`（`ContextVar[str | None]`，内部名 `ilina_request_device`），与 `REQUEST_USER` 一起写入、一起复位。
+`X-Ilina-DeviceName` 是鉴权服务注入的第二个头，落在 `request_user.REQUEST_DEVICE`（`ContextVar[str | None]`，内部名 `ilina_request_device`），与 `REQUEST_USER` 一起写入、一起复位。
 
 它有两个来源，值不一样：
 
@@ -377,7 +378,7 @@ class Index(Plugin):
 | `description` | `''` | 卡片描述，一行话 |
 | `tag` | `''` | 卡片角标；留空就用插件文件夹名 |
 | `order` | `100` | 排序，小的在前；同序号按插件名、再按标题排 |
-| `path` | `None` | 卡片点进去去哪。**留空 = 自动取本插件第一条 `text/html` 的 GET 路由** |
+| `path` | 必填 | 卡片点进去去哪 |
 | `hidden` | `False` | 临时从首页下架（不删代码）；在后端就滤掉，前端拿不到 |
 
 **不写 `entries` 的插件不会出现在首页。** 这是默认状态，所以示例插件、纯接口插件
@@ -395,10 +396,7 @@ class Index(Plugin):
 `/`、`/index`、`/plugins` 是**保留路径**，在 `server.py` 里先于插件路由注册；
 插件自己再注册同名路由不会生效。`/index` 只是 307 跳到 `/`，给老链接留的。
 
-启动时会校验一遍，两种异常都只 warning、不影响服务起来：
-
-- `path` 没写、又猜不出默认页（插件压根没有 `text/html` 的 GET 路由）→ **这张卡跳过**
-- `path` 写了、但没有任何 GET 路由注册在这个路径上 → **卡片仍保留**（可能是外部链接）
+启动时会校验一遍：`path` 写了、但没有任何 GET 路由注册在这个路径上 → **只 warning，卡片仍保留**（可能是外部链接），不影响服务起来。
 
 所以「卡片没出现」先翻 `logs/latest.log` 找 `入口`。
 
@@ -670,7 +668,7 @@ call add_note {"body":{"title":"MCP 写进来的"}} → {"id":1,"title":"MCP 写
 | 一堆 422 说缺参数 | 参数没给默认值就是必填；不想必填就写 `x: str = ''` |
 | 插件里 `from utils import ...` 拿到别的东西 | 有个插件文件夹叫 `utils` / `server` / `json`，抢了 `sys.path` 优先级 |
 | 首页里没有我的插件 | 没在 `Index` 类上写 `entries`（默认空 = 不出现在首页，这是设计而非故障） |
-| 写了 `entries`，首页还是没这张卡 | `path` 留空了、插件又没有 `text/html` 的 GET 路由 → 卡被跳过。翻 `logs/latest.log` 找 `入口` 那条 warning |
+| 写了 `entries`，首页还是没这张卡 | `path` 指向的 GET 路由不存在 → 翻 `logs/latest.log` 找 `入口` 那条 warning |
 
 ## 交活前自查
 

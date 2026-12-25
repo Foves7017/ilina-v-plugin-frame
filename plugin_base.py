@@ -1,4 +1,4 @@
-﻿# 所有插件的基类
+# 所有插件的基类
 from pydantic import BaseModel, Field
 from typing import Callable
 from enum import IntFlag
@@ -19,6 +19,11 @@ class Methods(IntFlag):
     HEAD = 0b00100000
     OPTIONS = 0b01000000
 
+JSON = 'application/json'
+HTML = 'text/html; charset=utf-8'
+TEXT = 'text/plain; charset=utf-8'
+MARKDOWN = 'text/markdown; charset=utf-8'
+
 class PageData(BaseModel):
     # 页面位置
     path: str
@@ -33,7 +38,7 @@ class Entry(BaseModel):
     """首页入口卡片：插件在这里声明「我要出现在首页，叫什么、排第几」
 
     不写就什么都不出现，所以不需要黑名单——示例插件、纯接口插件
-    默认就从首页消失。路径也不要手写死，留空让它自动取。
+    默认就从首页消失。
     """
     # 卡片标题
     title: str
@@ -43,8 +48,8 @@ class Entry(BaseModel):
     tag: str = ''
     # 排序，小的在前；同序号按插件名排
     order: int = 100
-    # 卡片指向的页面；留空 = 自动取本插件第一条 text/html 的 GET 路由
-    path: str | None = None
+    # 卡片指向的页面
+    path: str
     # 临时从首页下架（不删代码）
     hidden: bool = False
 

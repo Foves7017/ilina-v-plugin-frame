@@ -1,5 +1,7 @@
 from pathlib import Path
 from pydantic import BaseModel, Field
+from FovesConfig import ConfigLoader
+
 
 GLOBAL_CONFIG_PATH = Path('./global_config.json')
 
@@ -14,3 +16,9 @@ class GlobalConfig(BaseModel):
     # 本机直连 127.0.0.1 时没有这个头，调页面时可以临时改成 false——
     # 注意这只影响框架内建路由，各插件自己怎么判身份是插件的事。
     require_identity: bool = Field(default=True)
+
+def load_global_config() -> GlobalConfig:
+    """读全局配置；文件不存在就先写一份默认的"""
+    if GLOBAL_CONFIG_PATH.exists():
+        return ConfigLoader(GLOBAL_CONFIG_PATH, GlobalConfig).readonly()
+    return ConfigLoader(GLOBAL_CONFIG_PATH, GlobalConfig).overwrite(GlobalConfig())

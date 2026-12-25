@@ -99,8 +99,6 @@ class PluginLoader:
         """汇总各插件声明的首页入口，按 (order, 插件名, 标题) 排序
 
         - hidden 的不进清单：前端连数据都拿不到，不靠前端配合隐藏
-        - path 没写就自动取本插件第一条 text/html 的 GET 路由；既没写又猜不出来
-          （插件压根没有 HTML 页面）就跳过这张卡，打一条 warning
         - 写了 path 但对应 GET 路由不存在只 warning、卡片仍保留：
           可能是外部链接，也可能是别的服务在后面兜底
         """
@@ -110,38 +108,20 @@ class PluginLoader:
                 for entry in instance.entries:
                     if entry.hidden:
                         continue
-                    path = entry.path or self._default_entry_path(name)
-                    if path is None:
-                        self.log.warning(
-                            '插件 %s 的入口 %r 没写 path，本插件也没有 text/html 的 GET 路由，已跳过',
-                            name, entry.title)
-                        continue
-                    if path not in self.pages[Methods.GET]:
+                    if entry.path not in self.pages[Methods.GET]:
                         self.log.warning(
                             '插件 %s 的入口 %r 指向 %s，但没有 GET 路由注册在这个路径上',
-                            name, entry.title, path)
+                            name, entry.title, entry.path)
                     cards.append({
                         'plugin': name,
                         'title': entry.title,
                         'description': entry.description,
                         'tag': entry.tag or name,
                         'order': entry.order,
-                        'path': path,
+                        'path': entry.path,
                     })
         cards.sort(key=lambda card: (card['order'], card['plugin'], card['title']))
         return cards
-
-    def _default_entry_path(self, name: str) -> str | None:
-        """猜一个插件的入口页：本插件第一条 content_type 为 text/html 的 GET 路由
-
-        字典保持插入顺序，所以就是插件里声明得最早的那条 HTML 路由。
-        """
-        for path, page in self.pages[Methods.GET].items():
-            if self.path_owner[Methods.GET].get(path) != name:
-                continue
-            if page.content_type.startswith('text/html'):
-                return path
-        return None
 
 instance = None
 
