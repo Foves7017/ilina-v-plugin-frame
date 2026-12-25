@@ -230,6 +230,10 @@ Python **≥ 3.12**（依赖 `FovesConfig` 的下限；`FovesLog` 本身只要 3
 | `config_local/` | 本机私有配置，不进版本库 |
 | `logs/` | `FovesLog` 的输出目录 |
 
+## 相关仓库
+
+- [ilina-v-plugins](https://github.com/Foves7017/ilina-v-plugins) —— 可直接放进 `plugins/` 的插件合集（待办、记忆树、进度条等）
+
 ## 开源协议
 
 本项目以 [MIT 协议](LICENSE) 开源，© 2026 Foves。

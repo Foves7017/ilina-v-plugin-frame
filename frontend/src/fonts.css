@@ -1,0 +1,38 @@
+/* ============================================================
+ * ILINA 首页字体：Maple Mono NF CN（Nerd Font + 简体中文，unhinted TTF 原样）
+ *
+ * 来源：https://github.com/subframe7536/maple-font
+ *       取自 MapleMono-NF-CN-unhinted.zip，只引入 Regular / Medium / Bold 三个字重，
+ *       其余字重与斜体未引入；共 3 个文件，均原样放在 public/fonts/ 下。
+ * 许可：SIL Open Font License 1.1（OFL-1.1）
+ *       许可全文随字体一同放在 public/fonts/LICENSE.txt，
+ *       构建后位于 assets/home/fonts/LICENSE.txt。
+ *
+ * 路径说明：public/fonts/ 里的文件构建时会被原样拷到 assets/home/fonts/，
+ * 由后端以 /assets/home/* 提供（见 vite.config.ts 的 base 与 server.py 的静态挂载），
+ * 所以这里必须写绝对路径 /assets/home/fonts/...，不要改成相对路径。
+ * ============================================================ */
+
+@font-face {
+  font-family: 'Maple Mono NF CN';
+  src: url('/assets/home/fonts/MapleMono-NF-CN-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Maple Mono NF CN';
+  src: url('/assets/home/fonts/MapleMono-NF-CN-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Maple Mono NF CN';
+  src: url('/assets/home/fonts/MapleMono-NF-CN-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

@@ -20,6 +20,11 @@ const theme = createTheme({
   typography: {
     fontFamily: [
       'Maple Mono NF CN',
+      // 字体文件随首页发布（见 src/fonts.css），加载失败或缺字时按顺序回退
+      'Noto Sans SC',
+      'Microsoft YaHei',
+      'system-ui',
+      'sans-serif',
     ].join(',')
   },
   colorSchemes: {

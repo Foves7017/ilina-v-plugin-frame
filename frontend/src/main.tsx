@@ -7,6 +7,8 @@ import CssBaseline from '@mui/material/CssBaseline'
 import theme from './theme'
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+// 首页自带字体（Maple Mono NF CN，@font-face 见 fonts.css）
+import './fonts.css'
 
 // 1. 创建 QueryClient（放在组件外面，避免每次渲染都重建）
 const queryClient = new QueryClient({
