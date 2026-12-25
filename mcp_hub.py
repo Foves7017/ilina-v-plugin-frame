@@ -8,7 +8,7 @@ INSTRUCTIONS = """\
 
 每次新会话开始时，必须先做这两件事，不要跳过：
 1. 调用 memory_start 取回记忆根节点与必读节点——它是每次对话的起点。
-2. 调用 todolist_list_all_events 取回待办，再结合用户输入确认哪些要做。
+2. 调用 todolist_get_quick_info 取回待办概览（所有未分组事件 + 所有项目名），再结合用户输入确认哪些要做；项目内事件用 todolist_get_project 看。
 
 不要凭印象回答「我之前记过什么」——记忆只以工具返回的内容为准。
 工具名可能带服务器前缀（如 ilina-v__memory_start 或 mcp__ilina-v__memory_start），按客户端实际暴露的名字调用。
