@@ -2,7 +2,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from plugin_base import Plugin, PageData, Methods
+from plugin_base import Plugin, PageData, Methods, HTML, JSON, TEXT
 from mcp_hub import mcp
 
 from utils import *
