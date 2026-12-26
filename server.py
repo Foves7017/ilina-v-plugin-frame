@@ -167,7 +167,7 @@ class Server:
 
 
         # uvicorn 自带日志，关掉它的 log_config 以免和 FovesLog 的配置打架
-        uvicorn.run(self.app, host=self.cfg.ip, port=self.cfg.port, log_config=None)
+        uvicorn.run(self.app, host=self.cfg.ip, port=self.cfg.port, log_config=None, timeout_graceful_shutdown=self.cfg.uvicorn_timeout_graceful_shutdown)
 
         with LoggedTask('进行收尾调用', self.log) as task:
             for plugin, funcs in loader.shutdown_functions_dict.items():

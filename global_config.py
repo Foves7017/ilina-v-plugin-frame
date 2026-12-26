@@ -17,6 +17,9 @@ class GlobalConfig(BaseModel):
     # 注意这只影响框架内建路由，各插件自己怎么判身份是插件的事。
     require_identity: bool = Field(default=True)
 
+    # uvicorn 收到退出信号时，最多等待的链接时长
+    uvicorn_timeout_graceful_shutdown: int|None = None
+
 def load_global_config() -> GlobalConfig:
     """读全局配置；文件不存在就先写一份默认的"""
     if GLOBAL_CONFIG_PATH.exists():

@@ -6,35 +6,26 @@
 顺便把指定函数暴露成 MCP 工具。没有 ORM、没有模板引擎、插件不需要前端构建链——
 只有 FastAPI 的路由、fastmcp 的工具，和一层很薄的插件装载器。
 
-（框架自己有一个首页前端，源码在 `frontend/`、产物在 `assets/home/`，都已入库，
+（框架自带一个导航页前端，源码在 `frontend/`、产物在 `assets/home/`，都已入库，
 跑起来不需要 `npm`。写插件时完全不必碰它。）
 
-```
-plugins/            ← 你的所有功能都在这里，一个文件夹一个插件
-├── ciallo/         ← 示例插件（演示 页面 / MCP 工具 / 请求体）
-│   ├── __init__.py
-│   ├── index.py
-│   └── static/     ← 自动挂到 /ciallo/static/*，示例页的 HTML / CSS / JS 就放这
-└── ...
-frontend/           ← 首页前端的源码（React + MUI + Vite），产物落到 assets/home/
-assets/             ← 公共静态资源，自动挂到 /assets/*；首页产物在 assets/home/
-server.py           ← 扫插件、挂路由、挂 MCP，外加 /、/index、/plugins 三条内建路由
-plugin_loader.py    ← 插件扫描与实例化
-plugin_base.py      ← 插件基类 + 插件编写说明
-mcp_hub.py          ← 全局 MCP 单例
-global_config.py    ← 全局配置模型
-utils.py            ← 路径、时间、UUID、常见 Content-Type
-PLUGINS.md          ← 插件编写文档（写插件前先看这个）
-```
+## 文档
+
+| 文件 | 内容 |
+|---|---|
+| [0 快速入门](docs/0-快速入门.md) | 三步跑起来：安装插件 → 启动服务器 → 在客户端配置 MCP |
+| [1 插件](docs/1-插件.md) | 写一个插件：最小实现、MCP 工具、HTTP 端点、静态资源和页面、数据保存、启动和收尾函数 |
+| [2 框架本身](docs/2-框架本身.md) | 身份鉴权、全局配置、导航页 |
+| [3 常见问题](docs/3-常见问题.md) | 插件没加载、路由被覆盖、401、改了代码没生效…… |
 
 ## 特性
 
 - **插件即文件夹**：丢进 `plugins/` 就能用，不需要注册、不需要改任何中心文件
-- **自带首页**：`GET /` 是框架自己的插件导航页，卡片由各插件的 `entries` 自动汇总，
-  加插件不用改前端、不用重新构建
+- **自带导航页**：`GET /` 是框架自己的插件导航页，卡片由各插件的 `entries` 自动汇总，加插件不用改前端、不用重新构建
 - **一份代码两种出口**：同一个函数既是 HTTP 接口，也能登记成 MCP 工具
 - **参数全自动**：按函数签名解析 query / path / body，不用手写解析
 - **静态资源自动挂载**：`plugins/<名>/static/` → `/<名>/static/*`
+- **启动 / 收尾函数**：插件可以在服务启动前、结束后各跑一次自己的代码
 - **配置即模型**：pydantic 定义配置结构，文件缺失就用默认值
 
 ## 快速开始
@@ -46,131 +37,31 @@ python -m venv .venv
 .venv/bin/python main.py
 ```
 
-打开 <http://127.0.0.1:23535/> 是**首页**——列出所有在类上声明了 `entries` 的插件。
-没声明 `entries` 的插件不会出现（这是默认，纯接口插件本来就该这样）；
-示例插件 `ciallo` 就没声明，所以只看它的话首页是空的。写法见 `PLUGINS.md`。
+第一次启动会自动生成 `global_config.json`（默认 `127.0.0.1:23535`、`plugin_path: ./plugins`、`require_identity: true`）。
 
-示例页在 <http://127.0.0.1:23535/ciallo>（闪烁的彩虹问候）；
-纯文本版在 <http://127.0.0.1:23535/ciallo/text>。接口地图在 <http://127.0.0.1:23535/docs>。
+本机直连 <http://127.0.0.1:23535/> 会 401（没有 `X-Ilina-Username` 头）——把 `require_identity` 改成 `false`，或者让请求带上这个头。
+示例插件 `ciallo` 的页面在 `/ciallo`、`/ciallo/text`。详见 [docs/0-快速入门.md](docs/0-快速入门.md)。
 
-## 写一个插件
+## 目录
 
-一个插件 = `plugins/` 下的一个文件夹。**文件夹名就是模块名**，里面要有一个
-`__init__.py`（内容就一行，把 `index.py` 里的 `Index` 提上来），
-`index.py` 里导出继承 `plugin_base.Plugin` 的 `Index` 类。
-
-```python
-# plugins/hello/__init__.py
-from .index import Index
 ```
-
-```python
-# plugins/hello/index.py
-from plugin_base import Plugin, PageData, Methods
-
-
-class Index(Plugin):
-    def __init__(self) -> None:
-        super().__init__()
-        self.pages = [
-            PageData(
-                path='/hello',
-                func=self.say_hi,
-                method=Methods.GET,
-                content_type='text/plain; charset=utf-8',
-            )
-        ]
-
-    def say_hi(self, name: str = 'world') -> str:
-        return f'hello, {name}'
+plugins/            ← 你的功能都在这里，一个文件夹一个插件
+├── ciallo/         ← 示例插件（演示 页面 / MCP 工具 / 请求体）
+│   ├── __init__.py
+│   ├── index.py
+│   └── static/     ← 自动挂到 /ciallo/static/*，示例页的 HTML / CSS / JS 就放这
+└── ...
+docs/               ← 文档（0 快速入门 / 1 插件 / 2 框架本身 / 3 常见问题）
+frontend/           ← 首页前端的源码（React + MUI + Vite），产物落到 assets/home/
+assets/             ← 公共静态资源，自动挂到 /assets/*；首页产物在 assets/home/
+server.py           ← 建 FastAPI 应用；内建 /、/index、/plugins 三条路由
+plugin_loader.py    ← 插件扫描与实例化，汇总 routes / entries / 启动收尾函数
+plugin_base.py      ← 插件基类：Plugin、PageData、Entry、Methods、Content-Type 常量
+request_user.py     ← 请求身份：REQUEST_USER / REQUEST_DEVICE ContextVar、中间件、guard_identity
+mcp_hub.py          ← 全局 MCP 单例
+global_config.py    ← 全局配置模型与 load_global_config()
+utils.py            ← 时间、UUID、app_dir、CONFIG_PATH
 ```
-
-> ⚠️ `__init__.py` **不能留空**：加载器 import 的是包，再取包上的 `Index`，
-> 它不会去看 `index.py`。留空的后果是插件一声不响地不生效（无报错、无日志）。
-
-重启服务，`GET /hello?name=四叶` 就能用。更细的写法、参数规则、MCP 与踩坑清单见
-[**PLUGINS.md**](PLUGINS.md)。
-
-### 页面函数怎么收参数
-
-由 FastAPI 按函数签名解析，**不用自己碰 request**：
-
-| 参数长什么样 | 从哪里来 |
-|---|---|
-| 普通标量（`int` / `str` / `bool` / `UUID` / 带 `Query` 的） | query string |
-| 标注成 pydantic 模型或 `dict` 的参数 | 请求体（JSON） |
-| 和路径里 `{占位符}` 同名的参数 | 路径段 |
-
-```python
-from uuid import UUID
-from pydantic import BaseModel
-
-class ItemBody(BaseModel):
-    title: str
-    done: bool = False
-
-class Index(Plugin):
-    def __init__(self) -> None:
-        super().__init__()
-        self.pages = [
-            PageData(path='/items/{item_id}', func=self.get_item,
-                     method=Methods.GET, content_type=JSON),
-            PageData(path='/items', func=self.add_item,
-                     method=Methods.POST, content_type=JSON),
-        ]
-
-    def get_item(self, item_id: UUID) -> dict:      # 从路径取
-        return {'id': str(item_id)}
-
-    def add_item(self, body: ItemBody) -> dict:     # 从请求体取
-        return {'ok': True, 'title': body.title}
-```
-
-### 返回值约定
-
-| 返回什么 | 变成什么 |
-|---|---|
-| `bytes` | 原样作为响应体，Content-Type 用 `PageData.content_type` |
-| `str` | 按 utf-8 编码后作为响应体 |
-| `dict` / 列表 / pydantic 模型 | 序列化成 JSON |
-
-`utils.py` 里有现成的 `JSON` / `HTML` / `TEXT` / `MARKDOWN` 常量可以直接用。
-
-### 同一个函数也能当 MCP 工具
-
-```python
-from mcp_hub import mcp
-
-
-class Index(Plugin):
-    def __init__(self) -> None:
-        super().__init__()
-        self.pages = [PageData(path='/hello', func=self.say_hi,
-                               method=Methods.GET, content_type=TEXT)]
-        # ⚠️ 必须在 __init__ 里注册绑定方法；
-        #    fastmcp 不接受类体内带 self 的 @mcp.tool 装饰器
-        mcp.tool(self.say_hi)
-
-    def say_hi(self, name: str = 'world') -> str:
-        return f'hello, {name}'
-```
-
-MCP 端点是 `/mcp`（streamable-http）。
-
-### 静态资源
-
-- `plugins/<插件名>/static/*` → `/<插件名>/static/*`（自动挂载，无需注册）
-- 工作区根的 `assets/*` → `/assets/*`（公共资源，目录不存在就跳过）
-
-引用时直接用绝对路径，例如 `plugins/hello/static/app.css` 就写
-`<link rel="stylesheet" href="/hello/static/app.css">`。
-
-示例插件就是照这个写的：`plugins/ciallo/static/` 里 `index.html` / `style.css` / `app.js`
-**三件分开放**，`GET /ciallo` 那条路由把 HTML 读出来返回，CSS 和 JS 由静态挂载直接供。
-不用模板引擎，也不用打包，改完刷新就是。
-
-想塞一个前端进去，把构建产物（Vite 的 `outDir`）指向 `plugins/<名>/static/`，
-再把 `base` 设成 `/<名>/static/`，就完事了。
 
 ## 配置
 
@@ -190,10 +81,9 @@ MCP 端点是 `/mcp`（streamable-http）。
 | `ip` | `127.0.0.1` | 监听地址 |
 | `port` | `23535` | 监听端口 |
 | `plugin_path` | `./plugins` | 插件目录。**换这个值就能换一组插件**，不用删原目录 |
-| `require_identity` | `true` | 框架内建路由（`/`、`/plugins`）是否要求请求带 `X-Ilina-Username`。本机直连调试时可以设 `false`；**它只管这三条内建路由**，插件自己怎么判身份是插件的事 |
+| `require_identity` | `true` | 框架内建路由（`/`、`/plugins`）是否要求请求带 `X-Ilina-Username`。本机直连调试时可以设 `false`；**它只管内建路由**，插件自己怎么判身份是插件的事 |
 
-`config_local/local_data.json` 存每台机器自己的东西（目前只有 `DEVICE_NAME`），
-缺了就用默认值 `dev`。整个 `config_local/` 不进版本库。
+`global_config.json` 不进版本库。细节见 [docs/2.2-全局配置.md](docs/2.2-全局配置.md)。
 
 ## ⚠️ 这个骨架没有任何鉴权
 
@@ -226,8 +116,9 @@ Python **≥ 3.12**（依赖 `FovesConfig` 的下限；`FovesLog` 本身只要 3
 | `plugins/<名>/static/` | 自动挂载到 `/<名>/static/*` |
 | `assets/` | 自动挂载到 `/assets/*`；首页产物在 `assets/home/`，**入库，别 gitignore 掉** |
 | `frontend/` | 首页前端源码（React + MUI + Vite）。改完要 `npm run build`，产物进 `assets/home/` |
+| `docs/` | 文档（见上方的表） |
 | `global_config.json` | 全局配置（不进版本库，首次启动自建） |
-| `config_local/` | 本机私有配置，不进版本库 |
+| `config/` | 插件数据（`CONFIG_PATH`），不进版本库 |
 | `logs/` | `FovesLog` 的输出目录 |
 
 ## 相关仓库
